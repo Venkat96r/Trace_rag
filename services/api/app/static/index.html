@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>TraceRAG</title>
+  <style>
+    body { font-family: sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    pre { background: #f4f4f4; padding: .75rem; overflow: auto; }
+  </style>
+</head>
+<body>
+  <h1>TraceRAG</h1>
+  <p id="ver">loading version...</p>
+  <h2>1. Upload a text document</h2>
+  <input type="file" id="file"> <button onclick="upload()">Upload</button>
+  <h2>2. Ask a question</h2>
+  <input id="q" size="60"> <button onclick="ask()">Ask</button>
+  <pre id="out"></pre>
+  <script>
+    async function init() {
+      const v = await (await fetch('/version')).json();
+      document.getElementById('ver').textContent = 'version ' + v.git_sha + ' | LLM: ' + v.llm_mode;
+    }
+    async function upload() {
+      const f = document.getElementById('file').files[0];
+      if (!f) return;
+      const fd = new FormData();
+      fd.append('file', f);
+      show(await (await fetch('/upload', { method: 'POST', body: fd })).json());
+    }
+    async function ask() {
+      const r = await fetch('/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: document.getElementById('q').value })
+      });
+      show(await r.json());
+    }
+    function show(o) { document.getElementById('out').textContent = JSON.stringify(o, null, 2); }
+    init();
+  </script>
+</body>
+</html>
