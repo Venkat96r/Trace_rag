@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
@@ -15,6 +15,7 @@ from .rag import RagService, config
 from .tracing import init_tracing, instrument_app, shutdown_tracing
 
 log = logging.getLogger("tracerag.api")
+STATIC = Path(__file__).parent / "static"
 
 
 class AskRequest(BaseModel):
@@ -51,6 +52,10 @@ def create_app(rag=None) -> FastAPI:
         if trace_id:
             response.headers["X-Trace-Id"] = trace_id
         return response
+
+    @app.get("/", response_class=HTMLResponse)
+    def index():
+        return (STATIC / "index.html").read_text()
 
     @app.get("/health")
     def health():
