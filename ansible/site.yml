@@ -1,0 +1,17 @@
+---
+- name: TraceRAG Build, Push, and Zero-Downtime Kubernetes Deployment
+  hosts: localhost
+  gather_facts: false
+  vars:
+    project_root: "{{ lookup('env', 'PROJECT_ROOT') | default(playbook_dir + '/..', true) }}"
+    git_sha: "{{ lookup('env', 'GIT_SHA') | default('dev', true) }}"
+    docker_repo: "{{ lookup('env', 'DOCKER_REPO') | default('venkat96r/tracerag-api', true) }}"
+    vault_addr: "{{ lookup('env', 'VAULT_ADDR') | default('http://host.docker.internal:8200', true) }}"
+    vault_token: "{{ lookup('env', 'VAULT_TOKEN') | default('tracerag-root-token', true) }}"
+    k8s_namespace: "tracerag"
+    skip_docker_push: "{{ (lookup('env', 'SKIP_DOCKER_PUSH') | default('false', true)) | bool }}"
+  roles:
+    - role: vault_secrets
+      when: not skip_docker_push
+    - role: docker_build_push
+    - role: k8s_deploy

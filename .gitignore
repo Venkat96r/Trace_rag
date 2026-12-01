@@ -13,3 +13,5 @@ env/
 *.swp
 models/
 .DS_Store
+.kubeconfig*
+*.log
