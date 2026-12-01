@@ -1,0 +1,29 @@
+---
+- name: Build TraceRAG API Docker image tagged with GIT_SHA
+  ansible.builtin.command:
+    cmd: >
+      docker build
+      --build-arg GIT_SHA={{ git_sha }}
+      -t {{ docker_repo }}:{{ git_sha }}
+      -t {{ docker_repo }}:latest
+      {{ project_root }}/services/api
+  changed_when: true
+
+- name: Authenticate to Docker Hub using Vault credentials
+  ansible.builtin.shell:
+    cmd: echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+  environment:
+    DOCKERHUB_USERNAME: "{{ dockerhub_username }}"
+    DOCKERHUB_TOKEN: "{{ dockerhub_token }}"
+  when: not skip_docker_push
+  no_log: true
+  changed_when: false
+
+- name: Push versioned and latest images to Docker Hub
+  ansible.builtin.command:
+    cmd: "docker push {{ item }}"
+  loop:
+    - "{{ docker_repo }}:{{ git_sha }}"
+    - "{{ docker_repo }}:latest"
+  when: not skip_docker_push
+  changed_when: true

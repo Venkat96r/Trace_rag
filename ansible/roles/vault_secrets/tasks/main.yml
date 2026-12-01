@@ -1,0 +1,17 @@
+---
+- name: Fetch Docker Hub credentials from HashiCorp Vault
+  ansible.builtin.uri:
+    url: "{{ vault_addr }}/v1/secret/data/tracerag/dockerhub"
+    method: GET
+    headers:
+      X-Vault-Token: "{{ vault_token }}"
+    return_content: true
+    status_code: 200
+  register: vault_dockerhub
+  no_log: true
+
+- name: Set Docker Hub facts securely in memory
+  ansible.builtin.set_fact:
+    dockerhub_username: "{{ vault_dockerhub.json.data.data.username }}"
+    dockerhub_token: "{{ vault_dockerhub.json.data.data.token }}"
+  no_log: true
