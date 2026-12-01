@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tracerag-config
+  namespace: tracerag
+data:
+  OTEL_SERVICE_NAME: "tracerag-api"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://jaeger:4317"
+  LOG_LEVEL: "INFO"
+  CHUNK_SIZE: "500"
+  CHUNK_OVERLAP: "50"
+  TOP_K: "3"
+  EMBED_MODEL: "BAAI/bge-small-en-v1.5"
+  EMBED_CACHE: "/models"
+  QDRANT_URL: "http://qdrant:6333"
+  COLLECTION: "docs"
+  LLM_MODE: "stub"
+  MAX_UPLOAD_BYTES: "1000000"
