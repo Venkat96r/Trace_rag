@@ -207,8 +207,9 @@ data:
     filebeat.inputs:
       - type: filestream
         id: tracerag-containers
+        symlinks: true
         paths:
-          - /var/log/containers/*_tracerag_api-*.log
+          - /var/log/pods/tracerag_tracerag-api-*/*/*.log
         parsers:
           - container: ~
         prospector.scanner.check_interval: 5s

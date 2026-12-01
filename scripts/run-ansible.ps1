@@ -50,6 +50,7 @@ try {
         -e "VAULT_ADDR=$VaultAddr" `
         -e "VAULT_TOKEN=$VaultToken" `
         -e "SKIP_DOCKER_PUSH=$SkipDockerPush" `
+        -e "ANSIBLE_CONFIG=/workspace/ansible/ansible.cfg" `
         tracerag-ansible:latest site.yml
     if ($LASTEXITCODE -ne 0) {
         throw "Ansible playbook failed with exit code $LASTEXITCODE"
