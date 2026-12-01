@@ -1,6 +1,6 @@
 # TraceRAG: Observable Production RAG System
 
-TraceRAG is a production-grade, observable Retrieval-Augmented Generation (RAG) microservice built with FastAPI, Qdrant vector database, FastEmbed, OpenTelemetry distributed tracing, Prometheus metrics, and structured JSON logging.
+TraceRAG is a production-grade, observable Retrieval-Augmented Generation (RAG) microservice built with FastAPI, Qdrant vector database, FastEmbed, OpenTelemetry distributed tracing, Prometheus metrics, structured JSON logging, and a full automated DevOps pipeline (Jenkins, HashiCorp Vault, Ansible Roles, Kubernetes with HPA, and ELK Stack).
 
 ---
 
@@ -23,6 +23,8 @@ TraceRAG is a production-grade, observable Retrieval-Augmented Generation (RAG) 
                     Collector)     /metrics
                            |
                      JSON logs on stdout (trace_id, span_id)
+                           |
+                    Filebeat -> Logstash -> Elasticsearch -> Kibana
 ```
 
 ---
@@ -68,26 +70,62 @@ Every traced response includes an `X-Trace-Id` HTTP header.
 
 ---
 
-## 4. Running with Docker Compose
+## 4. Running Locally with Docker Compose
 
-Start the entire integration stack (API, Qdrant, Jaeger, Prometheus, Grafana):
+Start the local stack (API, Qdrant, Jaeger, Prometheus, Grafana):
 
 ```bash
 docker compose up --build
 ```
 
-Access services:
-* **Web UI / API**: [http://localhost:8000](http://localhost:8000)
-* **Jaeger Tracing**: [http://localhost:16686](http://localhost:16686)
-* **Prometheus**: [http://localhost:9090](http://localhost:9090)
-* **Grafana**: [http://localhost:3000](http://localhost:3000) (admin / admin)
-* **Qdrant**: [http://localhost:6333](http://localhost:6333)
+---
+
+## 5. Automated DevOps Framework (Phase 2)
+
+### HashiCorp Vault (Credential Management)
+Start Vault and store Docker Hub credentials securely:
+```powershell
+$env:DOCKERHUB_USERNAME = "venkat96r"
+$env:DOCKERHUB_TOKEN = "<your-dockerhub-token>"
+.\vault\init-vault.ps1
+```
+
+### Ansible Roles & Kubernetes Deployment (Minikube + HPA + ELK)
+Modular Ansible roles in `ansible/roles/`:
+- `vault_secrets`: Retrieves Docker Hub credentials from Vault API (`no_log: true`)
+- `docker_build_push`: Builds `venkat96r/tracerag-api:<GIT_SHA>` and pushes to Docker Hub
+- `k8s_deploy`: Applies `k8s/` manifests (Namespace, ConfigMap, Qdrant, Jaeger, TraceRAG API with `maxUnavailable: 0`, HPA `autoscaling/v2`, Prometheus, Grafana, and ELK Stack) and waits for zero-downtime rollout
+
+Run deployment manually:
+```powershell
+.\scripts\run-ansible.ps1
+```
+
+### Jenkins CI/CD Pipeline (`Jenkinsfile`)
+Triggered automatically on Git pushes (`githubPush()` + `pollSCM`), running:
+1. `pytest` unit & API integration tests
+2. HashiCorp Vault credential retrieval + Docker Hub build/push (`GIT_SHA`)
+3. Ansible zero-downtime Kubernetes deployment
+4. Live `/health`, `/ready`, and `/version` smoke verification
+
+### Accessing Kubernetes UIs
+```powershell
+.\scripts\port-forward.ps1
+```
+- **TraceRAG UI / API**: http://localhost:8000
+- **Kibana (ELK Logs)**: http://localhost:5601
+- **Jaeger Tracing**: http://localhost:16686
+- **Prometheus**: http://localhost:9090
+- **Grafana**: http://localhost:3000
+
+### Testing Horizontal Pod Autoscaler (HPA)
+```powershell
+.\scripts\load-test-hpa.ps1
+```
 
 ---
 
-## 5. Running Automated Tests
-
-Run unit and integration tests across chunking, RAG pipeline, and API endpoints:
+## 6. Running Automated Tests
 
 ```bash
 cd services/api
