@@ -9,7 +9,7 @@ Write-Host "Starting Cloudflare Quick Tunnel to Jenkins (http://localhost:8080).
 docker run -d --name tracerag-tunnel `
     --add-host=host.docker.internal:host-gateway `
     cloudflare/cloudflared:latest `
-    tunnel --no-autoupdate --url http://host.docker.internal:8080 | Out-Null
+    tunnel --no-autoupdate --protocol http2 --url http://host.docker.internal:8080 | Out-Null
 
 $url = $null
 for ($i = 0; $i -lt 30; $i++) {
