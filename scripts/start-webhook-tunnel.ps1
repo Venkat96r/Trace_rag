@@ -14,7 +14,7 @@ docker run -d --name tracerag-tunnel `
 $url = $null
 for ($i = 0; $i -lt 30; $i++) {
     Start-Sleep -Seconds 1
-    $logs = docker logs tracerag-tunnel 2>&1 | Out-String
+    $logs = cmd /c "docker logs tracerag-tunnel 2>&1" | Out-String
     if ($logs -match "https://[a-z0-9-]+\.trycloudflare\.com") {
         $url = $matches[0]
         break
