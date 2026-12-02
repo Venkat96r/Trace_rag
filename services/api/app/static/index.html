@@ -18,25 +18,41 @@
   <pre id="out"></pre>
   <script>
     async function init() {
-      const v = await (await fetch('/version')).json();
-      document.getElementById('ver').textContent = 'version ' + v.git_sha + ' | LLM: ' + v.llm_mode;
+      try {
+        const v = await (await fetch('/version')).json();
+        document.getElementById('ver').textContent = 'version ' + v.git_sha + ' | LLM: ' + v.llm_mode;
+      } catch (e) {
+        document.getElementById('ver').textContent = 'error loading version: ' + e;
+      }
     }
     async function upload() {
       const f = document.getElementById('file').files[0];
-      if (!f) return;
-      const fd = new FormData();
-      fd.append('file', f);
-      show(await (await fetch('/upload', { method: 'POST', body: fd })).json());
+      if (!f) { show({ error: 'Please select a file first.' }); return; }
+      show('Uploading and indexing...');
+      try {
+        const fd = new FormData();
+        fd.append('file', f);
+        show(await (await fetch('/upload', { method: 'POST', body: fd })).json());
+      } catch (e) {
+        show({ error: String(e) });
+      }
     }
     async function ask() {
-      const r = await fetch('/ask', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: document.getElementById('q').value })
-      });
-      show(await r.json());
+      const q = document.getElementById('q').value;
+      if (!q.trim()) { show({ error: 'Please enter a question.' }); return; }
+      show('Searching and generating answer...');
+      try {
+        const r = await fetch('/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: q })
+        });
+        show(await r.json());
+      } catch (e) {
+        show({ error: String(e) });
+      }
     }
-    function show(o) { document.getElementById('out').textContent = JSON.stringify(o, null, 2); }
+    function show(o) { document.getElementById('out').textContent = typeof o === 'string' ? o : JSON.stringify(o, null, 2); }
     init();
   </script>
 </body>

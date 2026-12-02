@@ -2,8 +2,10 @@ import logging
 import re
 import time
 from contextlib import asynccontextmanager
+from functools import partial
 from pathlib import Path
 
+import anyio
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
@@ -99,7 +101,9 @@ def create_app(rag=None) -> FastAPI:
         if not text.strip():
             raise HTTPException(status_code=400, detail="file is empty")
         name = doc_id or re.sub(r"[^a-zA-Z0-9_-]", "_", Path(file.filename or "doc").stem)
-        chunks = request.app.state.rag.ingest(text, doc_id=name)
+        chunks = await anyio.to_thread.run_sync(
+            partial(request.app.state.rag.ingest, text, doc_id=name)
+        )
         log.info("ingested %s (%d chunks)", name, chunks)
         return {"doc_id": name, "chunks": chunks, "trace_id": current_trace_id()}
 
