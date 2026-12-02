@@ -31,7 +31,7 @@ pipeline {
                 powershell '''
                     $ws = (Get-Location).Path
                     docker run --rm -v "${ws}\\services\\api:/srv" -w /srv python:3.11-slim `
-                        sh -c "pip install --no-cache-dir -r requirements-dev.txt > /dev/null && pytest -v"
+                        sh -c "pip install --root-user-action=ignore --no-cache-dir -r requirements-dev.txt > /dev/null 2>&1 && pytest -v"
                     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                 '''
             }
