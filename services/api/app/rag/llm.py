@@ -37,14 +37,16 @@ class OllamaLLM(BaseLLM):
         self.model = model
 
     def generate(self, question: str, chunks: list[str]) -> tuple[str, int]:
+        if not chunks:
+            return "No relevant documents found in the knowledge base.", 0
         context = "\n\n---\n\n".join(chunks)
         prompt = (
-            f"You are a helpful assistant answering based on the provided documents.\n\n"
+            f"You are a helpful assistant answering based strictly on the provided documents.\n\n"
             f"Context:\n{context}\n\n"
             f"Question: {question}\n\nAnswer:"
         )
         try:
-            with httpx.Client(timeout=30.0) as client:
+            with httpx.Client(timeout=60.0) as client:
                 res = client.post(
                     f"{self.base_url}/api/generate",
                     json={"model": self.model, "prompt": prompt, "stream": False},

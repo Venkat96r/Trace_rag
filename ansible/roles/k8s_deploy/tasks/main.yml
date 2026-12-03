@@ -10,6 +10,7 @@
     - 05-hpa.yaml
     - 06-prometheus-grafana.yaml
     - 07-elk.yaml
+    - 08-ollama-service.yaml
   changed_when: true
 
 - name: Render TraceRAG API Deployment manifest with versioned image and GIT_SHA

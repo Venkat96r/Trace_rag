@@ -5,7 +5,7 @@
   <title>TraceRAG</title>
   <style>
     body { font-family: sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
-    pre { background: #f4f4f4; padding: .75rem; overflow: auto; }
+    pre { background: #f4f4f4; padding: .75rem; overflow: auto; white-space: pre-wrap; word-break: break-word; }
   </style>
 </head>
 <body>
@@ -13,6 +13,7 @@
   <p id="ver">loading version...</p>
   <h2>1. Upload a text document</h2>
   <input type="file" id="file"> <button onclick="upload()">Upload</button>
+  <button onclick="clearDocs()">Clear Documents</button>
   <h2>2. Ask a question</h2>
   <input id="q" size="60"> <button onclick="ask()">Ask</button>
   <pre id="out"></pre>
@@ -48,6 +49,15 @@
           body: JSON.stringify({ question: q })
         });
         show(await r.json());
+      } catch (e) {
+        show({ error: String(e) });
+      }
+    }
+    async function clearDocs() {
+      show('Clearing all stored documents...');
+      try {
+        const r = await fetch('/documents', { method: 'DELETE' });
+        show(r.ok ? { status: 'cleared' } : { error: 'HTTP ' + r.status });
       } catch (e) {
         show({ error: String(e) });
       }
