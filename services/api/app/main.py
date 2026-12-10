@@ -118,6 +118,12 @@ def create_app(rag=None) -> FastAPI:
         out["trace_id"] = current_trace_id()
         return out
 
+    @app.get("/documents")
+    def list_documents(request: Request):
+        svc = request.app.state.rag
+        fn = getattr(svc, "list_documents", None)
+        return {"documents": fn() if callable(fn) else []}
+
     @app.delete("/documents", status_code=204)
     def clear_documents(request: Request):
         request.app.state.rag.reset()

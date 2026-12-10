@@ -49,7 +49,12 @@ class OllamaLLM(BaseLLM):
             with httpx.Client(timeout=60.0) as client:
                 res = client.post(
                     f"{self.base_url}/api/generate",
-                    json={"model": self.model, "prompt": prompt, "stream": False},
+                    json={
+                        "model": self.model,
+                        "prompt": prompt,
+                        "stream": False,
+                        "options": {"temperature": 0.0, "num_predict": 512},
+                    },
                 )
                 res.raise_for_status()
                 data = res.json()

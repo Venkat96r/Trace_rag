@@ -2,67 +2,338 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>TraceRAG</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TraceRAG · Observable RAG Studio</title>
   <style>
-    body { font-family: sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
-    pre { background: #f4f4f4; padding: .75rem; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-alt: #1e293b;
+      --border: #263248;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #172554 0%, var(--bg) 45%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .container { max-width: 1180px; margin: 0 auto; padding: 1.5rem; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between;
+      padding-bottom: 1.25rem; border-bottom: 1px solid var(--border); margin-bottom: 1.5rem;
+    }
+    .brand { display: flex; align-items: center; gap: .75rem; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid; place-items: center; font-weight: 800; color: #0b1120; font-size: 1.1rem;
+    }
+    h1 { margin: 0; font-size: 1.35rem; letter-spacing: -.01em; }
+    .sub { color: var(--muted); font-size: .82rem; }
+    .pills { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+    .pill {
+      font-size: .78rem; padding: .3rem .65rem; border-radius: 999px;
+      background: var(--panel-alt); border: 1px solid var(--border); color: var(--text);
+      text-decoration: none;
+    }
+    .pill.ok { border-color: rgba(52, 211, 153, .4); color: var(--ok); }
+    .pill.link:hover { border-color: var(--accent); color: var(--accent); }
+    .grid { display: grid; grid-template-columns: 350px 1fr; gap: 1.25rem; align-items: start; }
+    @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: rgba(17, 24, 39, .9); border: 1px solid var(--border);
+      border-radius: 14px; padding: 1.15rem; box-shadow: 0 12px 30px rgba(0,0,0,.25);
+    }
+    .card h2 {
+      margin: 0 0 .85rem; font-size: .95rem; text-transform: uppercase;
+      letter-spacing: .06em; color: var(--muted); display: flex; justify-content: space-between; align-items: center;
+    }
+    .drop {
+      border: 1.5px dashed var(--border); border-radius: 10px; padding: 1rem;
+      text-align: center; background: rgba(30, 41, 59, .35); margin-bottom: .75rem;
+    }
+    .drop input[type=file] { width: 100%; color: var(--muted); font-size: .85rem; }
+    .row { display: flex; gap: .5rem; }
+    input[type=text], input[type=search] {
+      width: 100%; padding: .6rem .8rem; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: .92rem; outline: none;
+    }
+    input[type=text]:focus, input[type=search]:focus { border-color: var(--accent); }
+    button {
+      cursor: pointer; border: none; border-radius: 9px; padding: .6rem 1rem;
+      font-weight: 600; font-size: .88rem; transition: opacity .15s, transform .05s;
+    }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #0b1120; }
+    .btn-ghost { background: var(--panel-alt); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: rgba(248, 113, 113, .14); color: var(--err); border: 1px solid rgba(248, 113, 113, .35); }
+    .doc-list { list-style: none; padding: 0; margin: .75rem 0 0; display: flex; flex-direction: column; gap: .45rem; }
+    .doc-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: .5rem .7rem; border-radius: 8px; background: var(--panel-alt); font-size: .85rem;
+    }
+    .doc-count { color: var(--accent); font-weight: 600; font-size: .78rem; }
+    .status { font-size: .84rem; color: var(--muted); margin-top: .6rem; min-height: 1.2rem; }
+    .answer-box {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      padding: 1rem; margin-top: 1rem; white-space: pre-wrap; word-break: break-word; font-size: .95rem;
+    }
+    .meta-bar {
+      display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between;
+      margin-top: .85rem; padding-top: .85rem; border-top: 1px solid var(--border); font-size: .8rem;
+    }
+    .trace-box {
+      margin-top: 1rem; padding: .9rem; border-radius: 10px;
+      background: rgba(30, 41, 59, .55); border: 1px solid var(--border);
+    }
+    .trace-title { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: .6rem; }
+    .wf-row { display: grid; grid-template-columns: 115px 1fr 68px; gap: .6rem; align-items: center; margin-bottom: .4rem; font-size: .82rem; }
+    .wf-track { height: 8px; background: var(--bg); border-radius: 999px; overflow: hidden; }
+    .wf-fill { height: 100%; border-radius: 999px; }
+    .c-embed { background: #38bdf8; }
+    .c-ret { background: #818cf8; }
+    .c-gen { background: #34d399; }
+    .chunks { display: flex; flex-direction: column; gap: .6rem; margin-top: 1rem; }
+    .chunk {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: .75rem .9rem;
+    }
+    .chunk-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: .78rem; color: var(--muted); margin-bottom: .35rem;
+    }
+    .score-pill { color: var(--ok); font-weight: 600; }
+    .chunk-text { font-size: .84rem; color: #cbd5e1; white-space: pre-wrap; word-break: break-word; }
+    .hidden { display: none; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8rem; color: var(--accent); }
   </style>
 </head>
 <body>
-  <h1>TraceRAG</h1>
-  <p id="ver">loading version...</p>
-  <h2>1. Upload a text document</h2>
-  <input type="file" id="file"> <button onclick="upload()">Upload</button>
-  <button onclick="clearDocs()">Clear Documents</button>
-  <h2>2. Ask a question</h2>
-  <input id="q" size="60"> <button onclick="ask()">Ask</button>
-  <pre id="out"></pre>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">TR</div>
+        <div>
+          <h1>TraceRAG Studio</h1>
+          <div class="sub">Observable Retrieval-Augmented Generation · OpenTelemetry + Qdrant + Prometheus</div>
+        </div>
+      </div>
+      <div class="pills">
+        <span id="ver-pill" class="pill ok">connecting...</span>
+        <span id="cfg-pill" class="pill">loading config...</span>
+        <a class="pill link" href="http://localhost:16686" target="_blank">Jaeger UI ↗</a>
+        <a class="pill link" href="http://localhost:5601" target="_blank">Kibana Logs ↗</a>
+        <a class="pill link" href="http://localhost:9090" target="_blank">Prometheus ↗</a>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>
+          <span>1. Knowledge Base</span>
+          <button class="btn-danger" style="padding:.25rem .6rem;font-size:.75rem" onclick="clearDocs()">Clear All</button>
+        </h2>
+        <div class="drop">
+          <input type="file" id="file" accept=".txt,.md">
+        </div>
+        <div class="row">
+          <input type="text" id="docId" placeholder="Optional doc_id (e.g. guide)">
+          <button id="upBtn" class="btn-primary" onclick="upload()">Upload</button>
+        </div>
+        <div id="upStatus" class="status"></div>
+        <h2 style="margin-top:1rem">
+          <span>Indexed Documents</span>
+          <button class="btn-ghost" style="padding:.2rem .55rem;font-size:.72rem" onclick="loadDocs()">Refresh</button>
+        </h2>
+        <ul id="docList" class="doc-list">
+          <li class="doc-item" style="color:var(--muted)">Loading...</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>2. Ask &amp; Inspect Trace</h2>
+        <div class="row">
+          <input type="search" id="q" placeholder="Ask a question about your uploaded documents..." onkeydown="if(event.key==='Enter') ask()">
+          <button id="askBtn" class="btn-primary" onclick="ask()">Ask</button>
+        </div>
+        <div id="askStatus" class="status"></div>
+
+        <div id="resultPanel" class="hidden">
+          <div id="answerBox" class="answer-box"></div>
+
+          <div class="meta-bar">
+            <div>
+              Trace ID: <code id="traceIdText">-</code>
+              &nbsp;·&nbsp; Tokens: <strong id="tokensText">0</strong>
+            </div>
+            <div class="row">
+              <a id="jaegerLink" class="pill link" href="http://localhost:16686" target="_blank">Inspect Trace in Jaeger ↗</a>
+              <a class="pill link" href="http://localhost:5601" target="_blank">Logs in Kibana ↗</a>
+            </div>
+          </div>
+
+          <div id="waterfallBox" class="trace-box hidden">
+            <div class="trace-title">OpenTelemetry Stage Latency Breakdown</div>
+            <div id="waterfallRows"></div>
+          </div>
+
+          <div id="chunksBox" class="chunks"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
   <script>
     async function init() {
       try {
         const v = await (await fetch('/version')).json();
-        document.getElementById('ver').textContent = 'version ' + v.git_sha + ' | LLM: ' + v.llm_mode;
+        document.getElementById('ver-pill').textContent = 'SHA ' + v.git_sha + ' · LLM: ' + v.llm_mode;
+        document.getElementById('cfg-pill').textContent = 'top_k=' + v.top_k + ' · chunk=' + v.chunk_size;
       } catch (e) {
-        document.getElementById('ver').textContent = 'error loading version: ' + e;
+        document.getElementById('ver-pill').textContent = 'offline';
+        document.getElementById('ver-pill').classList.remove('ok');
+      }
+      await loadDocs();
+    }
+
+    async function loadDocs() {
+      const list = document.getElementById('docList');
+      try {
+        const data = await (await fetch('/documents')).json();
+        const docs = data.documents || [];
+        if (!docs.length) {
+          list.innerHTML = '<li class="doc-item" style="color:var(--muted)">No documents indexed yet.</li>';
+          return;
+        }
+        list.innerHTML = docs.map(d =>
+          `<li class="doc-item"><span>${escapeHtml(d.doc_id)}</span><span class="doc-count">${d.chunks} chunks</span></li>`
+        ).join('');
+      } catch (e) {
+        list.innerHTML = '<li class="doc-item" style="color:var(--err)">Failed to load documents</li>';
       }
     }
+
     async function upload() {
       const f = document.getElementById('file').files[0];
-      if (!f) { show({ error: 'Please select a file first.' }); return; }
-      show('Uploading and indexing...');
+      const st = document.getElementById('upStatus');
+      if (!f) { st.textContent = 'Select a .txt or .md file first.'; return; }
+      const btn = document.getElementById('upBtn');
+      btn.disabled = true;
+      st.textContent = 'Chunking, embedding & indexing into Qdrant...';
       try {
         const fd = new FormData();
         fd.append('file', f);
-        show(await (await fetch('/upload', { method: 'POST', body: fd })).json());
+        const docId = document.getElementById('docId').value.trim();
+        if (docId) fd.append('doc_id', docId);
+        const r = await fetch('/upload', { method: 'POST', body: fd });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || ('HTTP ' + r.status));
+        st.textContent = `Indexed "${data.doc_id}" (${data.chunks} chunks) · trace ${data.trace_id.slice(0,12)}…`;
+        document.getElementById('docId').value = '';
+        await loadDocs();
       } catch (e) {
-        show({ error: String(e) });
+        st.textContent = 'Upload error: ' + e.message;
+      } finally {
+        btn.disabled = false;
       }
     }
+
+    async function clearDocs() {
+      const st = document.getElementById('upStatus');
+      st.textContent = 'Clearing Qdrant collection...';
+      try {
+        const r = await fetch('/documents', { method: 'DELETE' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        st.textContent = 'Knowledge base cleared.';
+        await loadDocs();
+      } catch (e) {
+        st.textContent = 'Clear failed: ' + e.message;
+      }
+    }
+
     async function ask() {
-      const q = document.getElementById('q').value;
-      if (!q.trim()) { show({ error: 'Please enter a question.' }); return; }
-      show('Searching and generating answer...');
+      const q = document.getElementById('q').value.trim();
+      const st = document.getElementById('askStatus');
+      if (!q) { st.textContent = 'Enter a question first.'; return; }
+      const btn = document.getElementById('askBtn');
+      btn.disabled = true;
+      st.textContent = 'Embedding query, searching Qdrant, and generating answer...';
       try {
         const r = await fetch('/ask', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ question: q })
         });
-        show(await r.json());
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || ('HTTP ' + r.status));
+        st.textContent = data.timings_ms ? `Completed in ${data.timings_ms.total} ms` : 'Completed.';
+        renderResult(data);
       } catch (e) {
-        show({ error: String(e) });
+        st.textContent = 'Error: ' + e.message;
+      } finally {
+        btn.disabled = false;
       }
     }
-    async function clearDocs() {
-      show('Clearing all stored documents...');
-      try {
-        const r = await fetch('/documents', { method: 'DELETE' });
-        show(r.ok ? { status: 'cleared' } : { error: 'HTTP ' + r.status });
-      } catch (e) {
-        show({ error: String(e) });
+
+    function renderResult(data) {
+      document.getElementById('resultPanel').classList.remove('hidden');
+      document.getElementById('answerBox').textContent = data.answer || '';
+      document.getElementById('tokensText').textContent = data.tokens ?? 0;
+      const tid = data.trace_id || 'none';
+      document.getElementById('traceIdText').textContent = tid;
+      document.getElementById('jaegerLink').href = tid !== 'none'
+        ? 'http://localhost:16686/trace/' + encodeURIComponent(tid)
+        : 'http://localhost:16686';
+
+      const wfBox = document.getElementById('waterfallBox');
+      const wfRows = document.getElementById('waterfallRows');
+      if (data.timings_ms) {
+        wfBox.classList.remove('hidden');
+        const total = Math.max(data.timings_ms.total || 1, 1);
+        const stages = [
+          ['rag.embed_query', data.timings_ms.embed_query || 0, 'c-embed'],
+          ['rag.retrieve',    data.timings_ms.retrieve || 0,    'c-ret'],
+          ['rag.generate',    data.timings_ms.generate || 0,    'c-gen']
+        ];
+        wfRows.innerHTML = stages.map(([label, ms, cls]) => {
+          const pct = Math.max(2, Math.min(100, (ms / total) * 100));
+          return `<div class="wf-row">
+            <code>${label}</code>
+            <div class="wf-track"><div class="wf-fill ${cls}" style="width:${pct}%"></div></div>
+            <span style="text-align:right;color:var(--muted)">${ms} ms</span>
+          </div>`;
+        }).join('');
+      } else {
+        wfBox.classList.add('hidden');
       }
+
+      const chunksBox = document.getElementById('chunksBox');
+      const chunks = data.chunks || [];
+      chunksBox.innerHTML = chunks.map(c => `
+        <div class="chunk">
+          <div class="chunk-head">
+            <span>Chunk <code>${escapeHtml(c.id)}</code></span>
+            <span class="score-pill">${(c.score * 100).toFixed(1)}% match</span>
+          </div>
+          <div class="chunk-text">${escapeHtml(c.text)}</div>
+        </div>
+      `).join('');
     }
-    function show(o) { document.getElementById('out').textContent = typeof o === 'string' ? o : JSON.stringify(o, null, 2); }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
     init();
   </script>
 </body>

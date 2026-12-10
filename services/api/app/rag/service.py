@@ -1,3 +1,4 @@
+import time
 import uuid
 
 from fastembed import TextEmbedding
@@ -43,6 +44,25 @@ class RagService:
         self.client.delete_collection(config.COLLECTION)
         self._ensure_collection()
 
+    def list_documents(self) -> list[dict]:
+        counts: dict[str, int] = {}
+        offset = None
+        while True:
+            points, offset = self.client.scroll(
+                collection_name=config.COLLECTION,
+                limit=256,
+                offset=offset,
+                with_payload=True,
+                with_vectors=False,
+            )
+            for p in points:
+                chunk_id = (p.payload or {}).get("chunk_id", "doc:0")
+                doc_id = chunk_id.rsplit(":", 1)[0]
+                counts[doc_id] = counts.get(doc_id, 0) + 1
+            if offset is None:
+                break
+        return [{"doc_id": k, "chunks": v} for k, v in sorted(counts.items())]
+
     def ingest(self, text: str, doc_id: str = "doc") -> int:
         chunks = chunk_text(text, self.chunk_size, self.chunk_overlap)
         attrs = {
@@ -68,10 +88,15 @@ class RagService:
         return len(chunks)
 
     def ask(self, question: str) -> dict:
+        timings_ms = {}
+        t_total = time.perf_counter()
         with stage("ask", {"rag.question_length": len(question)}):
+            t0 = time.perf_counter()
             with stage("embed_query"):
                 qvec = next(iter(self.embedder.embed([question]))).tolist()
+            timings_ms["embed_query"] = round((time.perf_counter() - t0) * 1000, 1)
 
+            t0 = time.perf_counter()
             with stage("retrieve") as span:
                 hits = self.client.query_points(
                     collection_name=config.COLLECTION, query=qvec, limit=self.top_k
@@ -82,11 +107,15 @@ class RagService:
                 ]
                 span.set_attribute("rag.top_k", self.top_k)
                 span.set_attribute("rag.num_results", len(chunks))
+            timings_ms["retrieve"] = round((time.perf_counter() - t0) * 1000, 1)
 
+            t0 = time.perf_counter()
             with stage("generate") as span:
                 answer, tokens = self.llm.generate(question, [c["text"] for c in chunks])
                 span.set_attribute("llm.mode", config.LLM_MODE)
                 span.set_attribute("llm.tokens", tokens)
+            timings_ms["generate"] = round((time.perf_counter() - t0) * 1000, 1)
 
+        timings_ms["total"] = round((time.perf_counter() - t_total) * 1000, 1)
         LLM_TOKENS.labels(mode=config.LLM_MODE).inc(tokens)
-        return {"answer": answer, "chunks": chunks, "tokens": tokens}
+        return {"answer": answer, "chunks": chunks, "tokens": tokens, "timings_ms": timings_ms}

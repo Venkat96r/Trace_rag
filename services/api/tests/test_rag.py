@@ -36,6 +36,8 @@ def test_rag_ingest_and_ask_with_spans(rag, spans):
     assert "answer" in result
     assert len(result["chunks"]) > 0
     assert result["tokens"] > 0
+    assert set(["embed_query", "retrieve", "generate", "total"]).issubset(result["timings_ms"].keys())
+    assert rag.list_documents() == [{"doc_id": "test_doc", "chunks": chunks_count}]
 
     # Verify ask spans and attributes
     ask_spans = spans.get_finished_spans()

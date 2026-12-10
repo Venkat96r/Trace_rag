@@ -16,7 +16,7 @@ metadata:
   namespace: tracerag
 subsets:
   - addresses:
-      - ip: 192.168.49.4
+      - ip: 192.168.49.3
     ports:
       - name: http
         port: 11434

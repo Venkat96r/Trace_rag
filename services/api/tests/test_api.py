@@ -16,6 +16,9 @@ class FakeRag:
     def reset(self):
         pass
 
+    def list_documents(self):
+        return [{"doc_id": "d", "chunks": 2}]
+
 
 def make_client():
     return TestClient(create_app(rag=FakeRag()))
@@ -53,3 +56,13 @@ def test_metrics_exposed():
     c.get("/version")
     body = c.get("/metrics").text
     assert "tracerag_http_requests_total" in body
+
+
+def test_list_documents_and_ui():
+    c = make_client()
+    docs = c.get("/documents")
+    assert docs.status_code == 200
+    assert docs.json()["documents"] == [{"doc_id": "d", "chunks": 2}]
+    ui = c.get("/")
+    assert ui.status_code == 200
+    assert "TraceRAG Studio" in ui.text

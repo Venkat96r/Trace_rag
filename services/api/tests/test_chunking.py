@@ -23,3 +23,12 @@ def test_chunk_long_text_overlap():
     # Verify overlap between adjacent chunks
     # Step is 40 characters
     assert chunks[0][-10:] == chunks[1][:10]
+
+
+def test_chunk_prefers_word_and_sentence_boundaries():
+    text = "First sentence is complete. Second sentence is also complete. Third sentence ends here."
+    chunks = chunk_text(text, chunk_size=45, chunk_overlap=10)
+    assert len(chunks) >= 2
+    for c in chunks:
+        assert len(c) <= 45
+    assert chunks[0].endswith("complete.")
