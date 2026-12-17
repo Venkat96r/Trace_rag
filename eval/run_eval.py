@@ -6,6 +6,7 @@ Exits non-zero if recall falls below MIN_RECALL or required OTel spans/attribute
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -15,13 +16,25 @@ from app.rag.service import RagService
 from app.tracing import init_tracing
 
 
-def run_gate() -> int:
-    chunk_size = int(os.getenv("CHUNK_SIZE", "900"))
-    chunk_overlap = int(os.getenv("CHUNK_OVERLAP", "150"))
-    top_k = int(os.getenv("TOP_K", "5"))
-    min_recall = float(os.getenv("MIN_RECALL", "0.85"))
+def _configmap_defaults(repo_root: Path) -> dict[str, str]:
+    cm_path = repo_root / "k8s" / "01-configmap.yaml"
+    defaults: dict[str, str] = {}
+    if cm_path.exists():
+        text = cm_path.read_text(encoding="utf-8")
+        for key in ("CHUNK_SIZE", "CHUNK_OVERLAP", "TOP_K"):
+            m = re.search(rf'{key}:\s*"(\d+)"', text)
+            if m:
+                defaults[key] = m.group(1)
+    return defaults
 
+
+def run_gate() -> int:
     repo_root = Path(__file__).resolve().parent.parent
+    cm = _configmap_defaults(repo_root)
+    chunk_size = int(os.getenv("CHUNK_SIZE", cm.get("CHUNK_SIZE", "900")))
+    chunk_overlap = int(os.getenv("CHUNK_OVERLAP", cm.get("CHUNK_OVERLAP", "150")))
+    top_k = int(os.getenv("TOP_K", cm.get("TOP_K", "5")))
+    min_recall = float(os.getenv("MIN_RECALL", "0.85"))
     sample_path = repo_root / "services" / "api" / "data" / "sample.txt"
     dataset_path = Path(__file__).resolve().parent / "golden_dataset.json"
 
