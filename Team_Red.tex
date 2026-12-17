@@ -1,0 +1,354 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=0.9in]{geometry}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    urlcolor=blue!70!black,
+    pdftitle={TraceRAG - CSE 816 Final Project Report (Team Red)},
+    pdfauthor={P Venkata Rami Reddy, Santosh Kiran}
+}
+
+\definecolor{codebg}{rgb}{0.96,0.97,0.98}
+\definecolor{codeborder}{rgb}{0.82,0.85,0.89}
+\definecolor{accent}{rgb}{0.07,0.29,0.55}
+
+\lstset{
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{codeborder},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    showstringspaces=false,
+    tabsize=2,
+    aboveskip=8pt,
+    belowskip=8pt
+}
+
+\pagestyle{fancy}
+\setlength{\headheight}{15pt}
+\fancyhf{}
+\lhead{\small CSE 816: Software Production Engineering}
+\rhead{\small Team Red — TraceRAG}
+\cfoot{\thepage}
+
+\titleformat{\section}{\Large\bfseries\color{accent}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries\color{accent!85!black}}{\thesubsection}{0.7em}{}
+
+\begin{document}
+
+% ==============================================================================
+% TITLE PAGE
+% ==============================================================================
+\begin{titlepage}
+    \centering
+    \vspace*{1.5cm}
+    {\large \textsc{International Institute of Information Technology Bangalore}\\[0.3cm]}
+    {\Large \textbf{CSE 816: Software Production Engineering}\\[1.5cm]}
+
+    \rule{\linewidth}{0.5mm} \\[0.6cm]
+    {\Huge \bfseries TraceRAG: An Observable Production RAG Platform with Automated DevOps SDLC\\[0.4cm]}
+    {\large \textit{Final Project Submission Report}\\[0.4cm]}
+    \rule{\linewidth}{0.5mm} \\[1.5cm]
+
+    {\Large \textbf{Team Name:} Team Red\\[0.8cm]}
+
+    \begin{tabular}{ll}
+        \toprule
+        \textbf{Team Member} & \textbf{Roll Number} \\
+        \midrule
+        P Venkata Rami Reddy & IMT2023102 \\
+        Santosh Kiran & IMT2023065 \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{1.5cm}
+
+    \begin{tabular}{ll}
+        \textbf{GitHub Repository:} & \url{https://github.com/Venkat96r/Trace_rag} \\
+        \textbf{Docker Hub Image:} & \texttt{venkat96r/tracerag-api} \\
+        \textbf{Domain Focus:} & MLOps / AIOps \& Production Observability \\
+    \end{tabular}
+
+    \vfill
+    {\large December 2026}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+% 1. ABSTRACT & OBJECTIVE
+% ==============================================================================
+\section{Executive Summary \& Project Objective}
+
+Modern generative AI applications built on Retrieval-Augmented Generation (RAG) frequently suffer from two major engineering gaps:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{The ``Black-Box AI'' Problem:} When a RAG service produces slow or inaccurate responses, engineers lack visibility into whether latency or quality degraded during document chunking, query embedding, vector similarity search, or LLM token generation.
+    \item \textbf{The ``Manual Deployment'' Problem:} AI prototypes are often coupled to local environments, contain hardcoded endpoints or credentials, lack automated testing, and require manual restarts that cause downtime during updates.
+\end{enumerate}
+
+\textbf{TraceRAG} solves both problems by pairing a \textbf{domain-specific MLOps/AIOps microservice} with a \textbf{complete, automated DevOps SDLC framework}. Every user query is assigned a unified OpenTelemetry \texttt{trace\_id} that correlates distributed traces (Jaeger), time-series metrics (Prometheus/Grafana), structured JSON logs (ELK Stack), and an inline stage-latency waterfall inside the \textbf{TraceRAG Studio} web UI. On the operations side, incremental commits pushed to GitHub automatically trigger Jenkins via webhooks to execute automated tests, retrieve Docker Hub credentials securely from HashiCorp Vault, build and push versioned container images, and invoke modular Ansible roles to perform zero-downtime rolling updates on Kubernetes with Horizontal Pod Autoscaling (HPA).
+
+% ==============================================================================
+% 2. ALIGNMENT WITH EVALUATION CRITERIA
+% ==============================================================================
+\section{DevOps Tooling \& Evaluation Alignment}
+
+Table~\ref{tab:rubric} summarizes how TraceRAG satisfies every mandatory and advanced criterion specified in the course evaluation rubric.
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{p{4.2cm} p{4.2cm} p{6.4cm}}
+\toprule
+\textbf{Rubric Area} & \textbf{Tools Used} & \textbf{Implementation Highlights} \\
+\midrule
+Version Control & Git \& GitHub & Collaborative multi-author history (\texttt{Venkat96r}, \texttt{KeyserSozeIN}), feature branches, and reviewed Pull Requests merged to \texttt{main}. \\
+CI/CD Automation & Jenkins + GitHub Hook Trigger & Declarative \texttt{Jenkinsfile} triggered automatically via \texttt{githubPush()} over an HTTP/2 Cloudflare tunnel; runs \texttt{pytest}, builds/pushes images, and deploys. \\
+Containerization & Docker \& Docker Compose & Multi-layer non-root Dockerfile with pre-baked embedding weights (\texttt{/models}) and local Compose stacks. \\
+Configuration Management & Ansible Playbooks & Modular \textbf{Ansible Roles} (\texttt{vault\_secrets}, \texttt{docker\_build\_push}, \texttt{k8s\_deploy}) executed inside a reproducible runner image. \\
+Secure Storage & HashiCorp Vault & KV v2 secret engine storing Docker Hub PAT at \texttt{secret/data/tracerag/dockerhub}; fetched with \texttt{no\_log: true}. \\
+Orchestration \& Scaling & Kubernetes (Minikube) + HPA & Zero-downtime \texttt{RollingUpdate} (\texttt{maxUnavailable: 0}), liveness/readiness probes, and \texttt{autoscaling/v2} HPA (1 to 5 replicas). \\
+Monitoring \& Logging & ELK Stack + Jaeger + Prometheus & Filebeat DaemonSet $\rightarrow$ Logstash $\rightarrow$ Elasticsearch $\rightarrow$ Kibana (\texttt{TraceRAG Logs}), plus Jaeger OTLP traces and Prometheus metrics. \\
+Domain \& Innovation & MLOps / AIOps Studio & Boundary-aware RAG + TraceRAG Studio UI displaying live Qdrant docs, similarity scores, and an OTel stage-latency waterfall. \\
+\bottomrule
+\end{tabular}
+\caption{Project implementation mapped to CSE 816 evaluation criteria.}
+\label{tab:rubric}
+\end{table}
+
+% ==============================================================================
+% 3. SYSTEM ARCHITECTURE
+% ==============================================================================
+\section{System Architecture}
+
+The architecture cleanly separates three planes (visualized in Figures~\ref{fig:cicd} and~\ref{fig:runtime} after the repository layout):
+\begin{itemize}[leftmargin=*]
+    \item \textbf{CI/CD Automation Plane:} GitHub webhooks trigger Jenkins via a Cloudflare HTTP/2 tunnel, running \texttt{pytest}, fetching Docker Hub credentials from HashiCorp Vault, and invoking modular Ansible roles to build, push, and roll out versioned images.
+    \item \textbf{Kubernetes Runtime Plane:} A stateless \texttt{tracerag-api} Deployment (auto-scaled 1--5 pods via HPA) backed by Qdrant and Ollama (\texttt{llama3.2:1b}), exposed stably through \texttt{tracerag-proxy}.
+    \item \textbf{Three-Pillar Observability Plane:} OpenTelemetry traces exported to Jaeger, \texttt{tracerag\_*} metrics scraped by Prometheus/Grafana, and JSON logs shipped by Filebeat to the ELK Stack (Logstash $\rightarrow$ Elasticsearch $\rightarrow$ Kibana).
+\end{itemize}
+
+% ==============================================================================
+% 4. APPLICATION DESIGN & MLOPS IMPLEMENTATION
+% ==============================================================================
+\section{Application Layer \& MLOps Design}
+
+The FastAPI microservice lives under \texttt{services/api/} and adheres to a strict twelve-factor integration contract so every downstream DevOps stage plugs in without modifying application code.
+
+\subsection{Repository Layout}
+\begin{lstlisting}
+Trace_rag/
+|-- Jenkinsfile                         # Declarative CI/CD pipeline
+|-- docker-compose.yml                  # Local Compose integration stack
+|-- APP_BUILD_MAP.md                    # Application contract specification
+|-- ARCHITECTURE_AND_DESIGN.md          # Detailed architecture reference
+|-- services/api/
+|   |-- Dockerfile                      # Non-root image with baked BGE model
+|   |-- requirements.txt / -dev.txt     # Runtime and pytest dependencies
+|   |-- app/
+|   |   |-- main.py                     # FastAPI factory, routes, middleware
+|   |   |-- tracing.py                  # OpenTelemetry SDK & FastAPI hook
+|   |   |-- observability.py            # stage() helper & Prometheus metrics
+|   |   |-- logging_setup.py            # JSON stdout logger with trace_id
+|   |   |-- static/index.html           # TraceRAG Studio web UI
+|   |   +-- rag/
+|   |       |-- config.py               # Environment variable configuration
+|   |       |-- chunking.py             # Boundary-aware text chunker
+|   |       |-- llm.py                  # StubLLM & OllamaLLM backends
+|   |       +-- service.py              # RagService (ingest, ask, reset)
+|   +-- tests/                          # 13 unit & API integration tests
+|-- k8s/                                # Namespace, ConfigMap, Deployments, HPA
+|-- ansible/                            # Dockerfile, site.yml, 3 modular roles
+|-- vault/                              # HashiCorp Vault initialization script
+|-- observability/elk/                  # Logstash, Elasticsearch, Kibana stack
++-- scripts/                            # start-all, proxy, tunnel, HPA load test
+\end{lstlisting}
+
+\begin{figure}[h!]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.8cm,
+    box/.style={draw=accent!80, thick, rounded corners=5pt, fill=codebg, align=center, minimum width=2.7cm, minimum height=1.1cm, inner sep=6pt, font=\small},
+    arr/.style={-{Stealth[length=2.5mm]}, thick, color=accent}
+]
+\node[box] (git) {\textbf{1. GitHub}\\Push to \texttt{main}};
+\node[box, right=of git] (jenkins) {\textbf{2. Jenkins}\\Webhook + \texttt{pytest}};
+\node[box, right=of jenkins] (vault) {\textbf{3. Vault + Ansible}\\Fetch Secrets \& Build};
+\node[box, right=of vault] (dhub) {\textbf{4. Docker Hub}\\Push \texttt{<GIT\_SHA>}};
+\node[box, right=of dhub] (k8s) {\textbf{5. Kubernetes}\\Zero-Downtime Rollout};
+
+\draw[arr] (git) -- (jenkins);
+\draw[arr] (jenkins) -- (vault);
+\draw[arr] (vault) -- (dhub);
+\draw[arr] (dhub) -- (k8s);
+\end{tikzpicture}%
+}
+\caption{Automated CI/CD Pipeline Flow.}
+\label{fig:cicd}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.9cm,
+    box/.style={draw=accent!80, thick, rounded corners=5pt, fill=codebg, align=center, minimum width=2.9cm, minimum height=1.1cm, inner sep=6pt, font=\small},
+    arr/.style={-{Stealth[length=2.5mm]}, thick, color=accent}
+]
+\node[box] (user) {\textbf{TraceRAG Studio}\\Browser (\texttt{:8000})};
+\node[box, right=of user] (api) {\textbf{TraceRAG API}\\K8s Pods (HPA 1--5)};
+\node[box, above right=0.45cm and 1.1cm of api] (rag) {\textbf{RAG Backends}\\Qdrant + Ollama};
+\node[box, right=1.1cm of api] (obs) {\textbf{Traces \& Metrics}\\Jaeger + Prometheus};
+\node[box, below right=0.45cm and 1.1cm of api] (elk) {\textbf{ELK Logging}\\Filebeat $\rightarrow$ Kibana};
+
+\draw[arr] (user) -- (api);
+\draw[arr] (api) -- (rag);
+\draw[arr] (api) -- (obs);
+\draw[arr] (api) -- (elk);
+\end{tikzpicture}%
+}
+\caption{Kubernetes Runtime \& Three-Pillar Observability Flow.}
+\label{fig:runtime}
+\end{figure}
+
+\subsection{Key Application Engineering Decisions}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{100\% Environment-Driven Configuration (\texttt{app/rag/config.py}):} All hostnames, ports, chunking hyperparameters (\texttt{CHUNK\_SIZE}, \texttt{CHUNK\_OVERLAP}, \texttt{TOP\_K}), Qdrant URLs, and LLM modes are read from environment variables. The identical container image runs in \texttt{pytest}, Docker Compose, and Kubernetes.
+    \item \textbf{Stateless API + External Qdrant Vector Store:} Vector embeddings are stored in Qdrant using deterministic \texttt{uuid5} point IDs (\texttt{doc\_id:chunk\_idx}) and cosine distance. Pods can restart or scale horizontally via HPA without losing indexed documents.
+    \item \textbf{Boundary-Aware Text Chunking (\texttt{app/rag/chunking.py}):} Fixed-character slicing previously split entity names mid-word (e.g., splitting ``Kamal Haasan'' across chunks). Our upgraded \texttt{chunk\_text()} inspects the second half of each window for natural delimiters (\texttt{\textbackslash n\textbackslash n}, \texttt{\textbackslash n}, \texttt{. }, and spaces), preserving semantic boundaries.
+    \item \textbf{Dual LLM Backend (\texttt{app/rag/llm.py}):}
+    \begin{itemize}
+        \item \texttt{StubLLM} (\texttt{LLM\_MODE=stub}): Deterministic in-process generator used by \texttt{pytest} and CI so pipelines never require GPUs or internet access.
+        \item \texttt{OllamaLLM} (\texttt{LLM\_MODE=ollama}): Connects to \texttt{llama3.2:1b} over HTTP (\texttt{temperature: 0.0}, \texttt{num\_predict: 512}, \texttt{timeout=60s}, plus an empty-context guard to prevent hallucinations when Qdrant is empty).
+    \end{itemize}
+    \item \textbf{Pre-Baked Embedding Model \& Non-Root Container (\texttt{Dockerfile}):} \texttt{BAAI/bge-small-en-v1.5} (384-dim via FastEmbed ONNX Runtime) is downloaded during \texttt{docker build} into \texttt{/models}. The container runs as unprivileged \texttt{appuser} (UID \texttt{10001}) with a single \texttt{uvicorn} worker so memory footprint stays minimal and scaling happens at the pod level.
+    \item \textbf{Non-Blocking \texttt{/upload} Offloading (\texttt{app/main.py}):} While \texttt{/upload} uses \texttt{async def} for multipart file reading, synchronous ONNX embedding in \texttt{rag.ingest()} is offloaded via \texttt{anyio.to\_thread.run\_sync(partial(...))}. This prevents blocking the \texttt{asyncio} event loop so Kubernetes \texttt{/health} and \texttt{/ready} probes respond immediately under load.
+\end{itemize}
+
+\subsection{API Endpoints}
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{llp{7.8cm}}
+\toprule
+\textbf{Method} & \textbf{Path} & \textbf{Description} \\
+\midrule
+\texttt{GET} & \texttt{/} & Serves the \textbf{TraceRAG Studio} single-page observability UI. \\
+\texttt{GET} & \texttt{/health} & Kubernetes liveness probe (\texttt{200 \{"status": "ok"\}}). \\
+\texttt{GET} & \texttt{/ready} & Kubernetes readiness probe verifying Qdrant \& model readiness (\texttt{503} if unready). \\
+\texttt{GET} & \texttt{/version} & Exposes \texttt{git\_sha}, \texttt{service}, \texttt{llm\_mode}, \texttt{embed\_model}, \texttt{top\_k}, and \texttt{chunk\_size}. \\
+\texttt{GET} & \texttt{/metrics} & Exposes Prometheus text metrics prefixed with \texttt{tracerag\_}. \\
+\texttt{GET} & \texttt{/documents} & Lists indexed \texttt{doc\_id}s and chunk counts stored in Qdrant. \\
+\texttt{POST} & \texttt{/upload} & Ingests UTF-8 \texttt{.txt}/\texttt{.md} files, chunks, embeds, and upserts to Qdrant. \\
+\texttt{POST} & \texttt{/ask} & Runs RAG pipeline; returns \texttt{answer}, \texttt{chunks}, \texttt{tokens}, \texttt{timings\_ms}, and \texttt{trace\_id}. \\
+\texttt{DELETE} & \texttt{/documents} & Resets the Qdrant vector collection. \\
+\bottomrule
+\end{tabular}
+\caption{TraceRAG REST API specification.}
+\end{table}
+
+% ==============================================================================
+% 5. OBSERVABILITY & ELK STACK
+% ==============================================================================
+\section{Three Pillars of Observability \& ELK Stack}
+
+Every traced HTTP request carries an \texttt{X-Trace-Id} response header and returns \texttt{trace\_id} in its JSON body, unifying traces, metrics, and logs:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Distributed Tracing (OpenTelemetry + Jaeger):}
+    In \texttt{app/main.py}, the HTTP \texttt{observe} middleware is registered \emph{before} \texttt{instrument\_app(app)} so the OpenTelemetry FastAPI middleware wraps outermost. Health, readiness, and metrics endpoints are excluded via \texttt{excluded\_urls="/health,/ready,/metrics"}. Each \texttt{/ask} request emits:
+    \[
+        \texttt{POST /ask} \longrightarrow \texttt{rag.ask} \longrightarrow \{\texttt{rag.embed\_query},\; \texttt{rag.retrieve},\; \texttt{rag.generate}\}
+    \]
+    The \texttt{stage()} context manager in \texttt{app/observability.py} creates both the OpenTelemetry span and records latency into the Prometheus \texttt{tracerag\_stage\_duration\_seconds} histogram from a single place.
+    \item \textbf{Time-Series Metrics (Prometheus + Grafana):}
+    Route templates (\texttt{route.path}) are used instead of raw URLs to prevent label-cardinality explosion. Key metrics include \texttt{tracerag\_http\_requests\_total}, \texttt{tracerag\_http\_request\_duration\_seconds}, \texttt{tracerag\_stage\_duration\_seconds}, \texttt{tracerag\_llm\_tokens\_total}, \texttt{tracerag\_documents\_ingested\_total}, \texttt{tracerag\_chunks\_stored\_total}, and \texttt{tracerag\_ask\_errors\_total}.
+    \item \textbf{Centralized Logging (ELK Stack + Filebeat):}
+    \texttt{JsonFormatter} (\texttt{app/logging\_setup.py}) outputs JSON lines to \texttt{stdout} with \texttt{ts}, \texttt{level}, \texttt{logger}, \texttt{msg}, \texttt{trace\_id}, and \texttt{span\_id}. A Kubernetes \texttt{filebeat} DaemonSet (\texttt{k8s/07-elk.yaml}) tails \texttt{/var/log/pods/tracerag\_tracerag-api-*/*/*.log} with CRI container parsing and ships events to Logstash (\texttt{:5044}). Logstash parses the JSON payload into structured \texttt{app\_log} fields and indexes them into Elasticsearch (\texttt{tracerag-logs-YYYY.MM.DD}), visualized in Kibana (\texttt{http://localhost:5601}) via the \texttt{TraceRAG Logs} Data View.
+\end{enumerate}
+
+\subsection{Innovation: TraceRAG Studio UI}
+Rather than a bare text box, \texttt{app/static/index.html} provides \textbf{TraceRAG Studio}:
+\begin{itemize}[leftmargin=*]
+    \item Live status pills showing the deployed \texttt{GIT\_SHA}, active \texttt{LLM\_MODE}, \texttt{top\_k}, and \texttt{chunk\_size}.
+    \item Live Knowledge Base panel listing indexed documents and chunk counts via \texttt{GET /documents} with one-click \textbf{Clear All}.
+    \item \textbf{Inline OpenTelemetry Stage Waterfall:} Visualizes exact millisecond bars for \texttt{rag.embed\_query}, \texttt{rag.retrieve}, and \texttt{rag.generate}, cosine similarity percentage badges per chunk, and direct deep links to open the exact \texttt{trace\_id} in Jaeger and Kibana.
+\end{itemize}
+
+% ==============================================================================
+% 6. CI/CD, VAULT & ANSIBLE AUTOMATION
+% ==============================================================================
+\section{CI/CD Automation, HashiCorp Vault \& Ansible Roles}
+
+\subsection{Git Collaboration & Webhook Triggering}
+The repository \url{https://github.com/Venkat96r/Trace_rag} maintains multi-author commit attribution across both team members (\texttt{Venkat96r} and \texttt{KeyserSozeIN}) using feature branches (\texttt{feat/api-service}, \texttt{feat/devops-cicd-k8s}) merged via Pull Requests into \texttt{main}.
+
+To enable true push-based CI/CD triggers from GitHub to Jenkins running on \texttt{localhost:8080}, \texttt{scripts/start-webhook-tunnel.ps1} launches a Cloudflare Quick Tunnel (\texttt{cloudflare/cloudflared:latest}) with \texttt{--protocol http2} (bypassing local UDP/QUIC firewall restrictions). The GitHub webhook targets \texttt{<tunnel-url>/github-webhook/} on push events, and the \texttt{Jenkinsfile} configures \texttt{triggers \{ githubPush() \}}.
+
+\subsection{HashiCorp Vault Secret Management}
+Credentials are never committed to Git or hardcoded in Jenkinsfiles. \texttt{vault/init-vault.ps1} starts \texttt{hashicorp/vault:1.17} on port \texttt{8200} and stores Docker Hub credentials in the KV v2 store at \texttt{secret/data/tracerag/dockerhub}.
+
+\subsection{Modular Ansible Roles (\texttt{ansible/})}
+To guarantee identical execution from both Windows Jenkins (\texttt{LocalSystem}) and developer terminals, Ansible runs inside a custom container (\texttt{tracerag-ansible:latest} built from \texttt{ansible/Dockerfile} with \texttt{ansible-core}, \texttt{kubectl}, and \texttt{docker} CLI). \texttt{ansible/site.yml} orchestrates three modular roles:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{\texttt{vault\_secrets}:} Queries Vault's HTTP API (\texttt{/v1/secret/data/tracerag/dockerhub}) with \texttt{no\_log: true} so credentials never appear in build logs.
+    \item \textbf{\texttt{docker\_build\_push}:} Builds \texttt{venkat96r/tracerag-api:<GIT\_SHA>} (passing \texttt{--build-arg GIT\_SHA}), authenticates via \texttt{--password-stdin}, and pushes both \texttt{:<GIT\_SHA>} and \texttt{:latest} to Docker Hub.
+    \item \textbf{\texttt{k8s\_deploy}:} Applies base \texttt{k8s/} manifests, renders \texttt{04-api-deployment.yaml} with the exact versioned image and \texttt{GIT\_SHA} for a single atomic rollout, waits for \texttt{kubectl rollout status}, and prints pod/HPA state.
+\end{enumerate}
+
+% ==============================================================================
+% 7. KUBERNETES ORCHESTRATION, LIVE PATCHING & HPA
+% ==============================================================================
+\section{Kubernetes Orchestration, Live Patching \& Scaling}
+
+All Kubernetes workloads reside in the \texttt{tracerag} namespace (\texttt{k8s/00-namespace.yaml} through \texttt{k8s/08-ollama-service.yaml}):
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Zero-Downtime Live Patching (\texttt{k8s/04-api-deployment.yaml}):} Configured with \texttt{strategy.rollingUpdate.maxUnavailable: 0} and \texttt{maxSurge: 1}. Kubernetes boots the new \texttt{GIT\_SHA} pod and waits for its \texttt{/ready} probe (\texttt{timeoutSeconds: 5}) before terminating the previous pod. Refreshing \texttt{http://localhost:8000} seamlessly displays the new \texttt{GIT\_SHA}.
+    \item \textbf{Horizontal Pod Autoscaler (\texttt{k8s/05-hpa.yaml}):} Uses \texttt{autoscaling/v2} backed by Minikube's \texttt{metrics-server} with CPU requests (\texttt{200m}) and limits (\texttt{1000m}). When average CPU exceeds \texttt{50\%}, HPA scales \texttt{tracerag-api} from \texttt{minReplicas: 1} up to \texttt{maxReplicas: 5}.
+    \item \textbf{NodePort Proxy (\texttt{scripts/port-forward.ps1}):} Instead of \texttt{kubectl port-forward} (which pins to a single pod and hangs when HPA scales down or pods roll over), \texttt{tracerag-proxy} (\texttt{nginx:alpine} TCP stream proxy) forwards \texttt{localhost:8000}, \texttt{16686}, \texttt{9090}, and \texttt{3000} directly to Minikube's \texttt{kube-proxy} NodePorts.
+    \item \textbf{ELK Resource Offloading:} Minikube was capped at \texttt{3.9 GiB} RAM, which caused memory saturation when running Elasticsearch, Logstash, and Kibana inside the cluster. Offloading ELK to host Docker Desktop (\texttt{observability/elk/docker-compose.elk.yml}) reduced Minikube memory usage from \texttt{98.5\%} to \texttt{27.3\%} (\texttt{1.06 GiB}) while retaining full Filebeat log shipping from Kubernetes pods.
+\end{itemize}
+
+% ==============================================================================
+% 8. VERIFICATION & RESULTS
+% ==============================================================================
+\section{Verification, Test Results \& Observed Metrics}
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Automated Unit \& API Tests (\texttt{pytest}):} All \textbf{13 / 13 tests} pass across \texttt{test\_chunking.py} (empty, short, overlap, boundary-aware splits), \texttt{test\_rag.py} (ingestion, Qdrant retrieval, OTel spans, \texttt{timings\_ms}, \texttt{list\_documents}, \texttt{reset}), and \texttt{test\_api.py} (\texttt{/health}, \texttt{/ready}, \texttt{/version}, \texttt{/upload}, \texttt{/ask}, \texttt{/documents}, \texttt{/metrics}, \texttt{X-Trace-Id}).
+    \item \textbf{Webhook-Triggered CI/CD Runs:} Jenkins Builds \#2, \#3, \#4, and \#5 triggered automatically via GitHub webhooks, passed all 13 tests, pushed versioned images to Docker Hub, rolled out to Minikube, and passed the live \texttt{/version} assertion (latest verified SHA: \texttt{e025594}).
+    \item \textbf{HPA Load Scaling Test (\texttt{scripts/load-test-hpa.ps1}):} Firing 200 concurrent \texttt{/ask} requests across 8 workers achieved \textbf{200 / 200 HTTP 200} responses; \texttt{tracerag-api-hpa} recorded \texttt{cpu: 146\%/50\%} and scaled \texttt{tracerag-api} from \texttt{1} to \textbf{\texttt{5} running pods}.
+    \item \textbf{End-to-End Observability Verification:} Live \texttt{/ask} queries executed against \texttt{llama3.2:1b} returned \texttt{timings\_ms} (\texttt{embed\_query: 7.3 ms}, \texttt{retrieve: 95.1 ms}, \texttt{generate: 21349.6 ms}), full child spans in Jaeger, \texttt{tracerag\_*} metrics in Prometheus, and indexed JSON logs with matching \texttt{trace\_id}s in Elasticsearch (\texttt{tracerag-logs-2026.12.10}, 1,259+ documents).
+\end{itemize}
+
+% ==============================================================================
+% 9. CONCLUSION & FUTURE WORK
+% ==============================================================================
+\section{Conclusion \& Future Enhancements}
+
+TraceRAG demonstrates how production software engineering practices—automated testing, GitHub webhooks, Vault secret management, modular Ansible roles, zero-downtime Kubernetes rollouts, HPA autoscaling, and three-pillar observability—can be unified into a real-world MLOps/AIOps platform.
+
+\textbf{Future Enhancements:}
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{CI RAG Quality Gate:} Execute golden Q\&A faithfulness/recall checks inside Jenkins using \texttt{RagService} and OpenTelemetry spans before allowing deployment.
+    \item \textbf{Hybrid Search \& Reranking:} Combine Qdrant dense vectors with BM25 sparse retrieval and a cross-encoder reranker.
+    \item \textbf{Persistent Qdrant Volumes:} Attach a Kubernetes \texttt{PersistentVolumeClaim} to Qdrant for durable vector persistence across cluster restarts.
+\end{enumerate}
+
+\end{document}
