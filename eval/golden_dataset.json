@@ -1,0 +1,50 @@
+[
+  {
+    "id": "q1_chunking",
+    "question": "Why is an overlap window used in sliding window document chunking?",
+    "expected_keywords": ["semantic continuity", "overlap"],
+    "min_score": 0.55
+  },
+  {
+    "id": "q2_embeddings",
+    "question": "What dimensionality does BAAI/bge-small-en-v1.5 map English sentences into and how is it trained?",
+    "expected_keywords": ["384", "InfoNCE"],
+    "min_score": 0.55
+  },
+  {
+    "id": "q3_qdrant_hnsw",
+    "question": "What graph algorithm does Qdrant use to achieve logarithmic search complexity?",
+    "expected_keywords": ["HNSW", "Hierarchical Navigable Small World"],
+    "min_score": 0.55
+  },
+  {
+    "id": "q4_otel_spans",
+    "question": "What discrete child spans are generated during a TraceRAG query?",
+    "expected_keywords": ["rag.ask", "rag.embed_query", "rag.retrieve", "rag.generate"],
+    "min_score": 0.55
+  },
+  {
+    "id": "q5_prometheus",
+    "question": "How are percentile latencies calculated in Prometheus histograms and why must label cardinality stay bounded?",
+    "expected_keywords": ["histogram_quantile", "memory exhaustion"],
+    "min_score": 0.55
+  },
+  {
+    "id": "q6_docker_nonroot",
+    "question": "Which non-root user UID executes the TraceRAG container and why are model weights baked into the image?",
+    "expected_keywords": ["10001", "appuser"],
+    "min_score": 0.55
+  },
+  {
+    "id": "q7_k8s_hpa",
+    "question": "How often does the Kubernetes HPA controller query metrics-server and how are zero-downtime updates configured?",
+    "expected_keywords": ["15 seconds", "maxUnavailable"],
+    "min_score": 0.55
+  },
+  {
+    "id": "q8_jenkins_vault",
+    "question": "How does Jenkins authenticate against Docker Hub before invoking Ansible playbooks?",
+    "expected_keywords": ["HashiCorp Vault", "GIT_SHA"],
+    "min_score": 0.55
+  }
+]

@@ -37,6 +37,33 @@ pipeline {
             }
         }
 
+        stage('RAG Quality Gate (eval/)') {
+            steps {
+                powershell '''
+                    $ErrorActionPreference = "Stop"
+                    $ws = (Get-Location).Path
+                    $cfg = Get-Content (Join-Path $ws "k8s\\01-configmap.yaml") -Raw
+                    $chunkSize    = if ($cfg -match 'CHUNK_SIZE:\s*"(\d+)"')    { $matches[1] } else { "900" }
+                    $chunkOverlap = if ($cfg -match 'CHUNK_OVERLAP:\s*"(\d+)"') { $matches[1] } else { "150" }
+                    $topK         = if ($cfg -match 'TOP_K:\s*"(\d+)"')         { $matches[1] } else { "5" }
+
+                    Write-Host "Running MLOps RAG Quality Gate with ConfigMap: CHUNK_SIZE=$chunkSize, CHUNK_OVERLAP=$chunkOverlap, TOP_K=$topK"
+                    docker run --rm `
+                        -e "PYTHONPATH=/workspace/services/api" `
+                        -e "LLM_MODE=stub" `
+                        -e "QDRANT_URL=:memory:" `
+                        -e "CHUNK_SIZE=$chunkSize" `
+                        -e "CHUNK_OVERLAP=$chunkOverlap" `
+                        -e "TOP_K=$topK" `
+                        -e "MIN_RECALL=0.85" `
+                        -v "${ws}:/workspace:ro" `
+                        venkat96r/tracerag-api:latest `
+                        python /workspace/eval/run_eval.py
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                '''
+            }
+        }
+
         stage('Vault Secrets, Build, Push & Deploy (Ansible Roles)') {
             steps {
                 powershell '''
